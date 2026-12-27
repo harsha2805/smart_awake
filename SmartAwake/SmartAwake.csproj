@@ -1,0 +1,67 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>SmartAwake</AssemblyName>
+    <RootNamespace>SmartAwake</RootNamespace>
+    <ApplicationIcon>Assets/Brand/smart-awake-v4.ico</ApplicationIcon>
+
+
+    <!-- DEP / NX enforcement (default in .NET but explicit for clarity) -->
+    <NXCompat>true</NXCompat>
+
+    <!-- High-entropy ASLR -->
+    <HighEntropyVA>true</HighEntropyVA>
+
+    <!-- Version info for integrity audits -->
+    <Version>3.1.1</Version>
+    <FileVersion>3.1.1.0</FileVersion>
+    <Company>HoloStack</Company>
+    <Product>Smart Awake</Product>
+  </PropertyGroup>
+
+  <!-- Strong-name signing: assembly identity only (not a tamper/injection defense).
+       The key isn't in the repository; builds without it (CI, fresh clones) aren't strong-named. -->
+  <PropertyGroup Condition="Exists('SmartAwake.snk')">
+    <SignAssembly>true</SignAssembly>
+    <AssemblyOriginatorKeyFile>SmartAwake.snk</AssemblyOriginatorKeyFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets/Brand/smart-awake-v4.ico" />
+    <Resource Include="Assets/Brand/smart-awake-tray-v4-32.png" />
+    <!-- Fluent Design system (FluentWindow, Mica, themed controls) -->
+    <PackageReference Include="WPF-UI" Version="4.2.1" />
+  </ItemGroup>
+
+  <!-- Release publish profile: single-file + ReadyToRun (WPF doesn't support trimming) -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <PublishSingleFile>true</PublishSingleFile>
+    <SelfContained>true</SelfContained>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <PublishReadyToRun>true</PublishReadyToRun>
+    <!-- WPF's native DLLs (*_cor3.dll) ship beside the exe. Bundled, they'd be
+         extracted to %TEMP%\.net at first run: a folder any program running as
+         the user can modify, reused on every later launch, and never cleaned up. -->
+    <IncludeNativeLibrariesForSelfExtract>false</IncludeNativeLibrariesForSelfExtract>
+    <!-- Uncompressed on purpose: a compressed bundle is inflated into private
+         memory at every launch (~95 MB), while an uncompressed one is mapped
+         from the exe, so Windows can share and page it. The installer (lzma2)
+         and the portable zip compress it for download anyway. -->
+    <EnableCompressionInSingleFile>false</EnableCompressionInSingleFile>
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+
+    <!-- Runtime hardening (Release only): shadow-stack support in the host,
+         no managed debugger attach, no EventSource/IPC diagnostics surface,
+         no hot-reload metadata updates. -->
+    <CETCompat>true</CETCompat>
+    <DebuggerSupport>false</DebuggerSupport>
+    <EventSourceSupport>false</EventSourceSupport>
+    <MetadataUpdaterSupport>false</MetadataUpdaterSupport>
+  </PropertyGroup>
+</Project>

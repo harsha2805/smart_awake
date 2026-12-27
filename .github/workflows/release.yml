@@ -1,0 +1,63 @@
+# Builds a draft release when a v1.2.3 tag is pushed (publish-release.ps1 pushes it).
+#
+# The build runs on GitHub's runners from the tagged commit. It holds no signing key
+# and stops at a draft: publish-release.ps1 signs the update feed on the maintainer's
+# PC and publishes. The files aren't code-signed.
+name: Release
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: write   # create the draft release
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      # Pinned to commits: a moved tag can't change what runs here.
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5.4.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Version from the tag
+        run: |
+          $v = $env:GITHUB_REF_NAME.TrimStart('v')   # read from env, not interpolated: a tag name is text, never script
+          if ($v -notmatch '^\d+\.\d+\.\d+$') { throw "Tags must look like v1.2.3" }
+          [xml]$project = Get-Content SmartAwake/SmartAwake.csproj
+          $built = ($project.Project.PropertyGroup | Where-Object { $_.Version } | Select-Object -First 1).Version
+          if ($built -ne $v) { throw "SmartAwake.csproj says $built, the tag says $v" }
+          . ./release-lib.ps1
+          Get-ReleaseBody $v | Set-Content "$env:RUNNER_TEMP/notes.md" -Encoding utf8   # the changelog must describe it
+          "VERSION=$v" >> $env:GITHUB_ENV
+
+      - name: Test
+        run: ./run-tests.ps1 -Extended -SkipTasks
+
+      - name: Install Inno Setup
+        run: |
+          # Pinned and checksummed, not whatever the runner image has.
+          $is = Join-Path $env:RUNNER_TEMP 'innosetup-6.7.3.exe'
+          Invoke-WebRequest https://github.com/jrsoftware/issrc/releases/download/is-6_7_3/innosetup-6.7.3.exe -OutFile $is
+          if ((Get-FileHash $is -Algorithm SHA256).Hash -ne '9C73C3BAE7ED48D44112A0F48E66742C00090BDB5BEF71D9D3C056C66E97B732') {
+            throw "Inno Setup download doesn't match its pinned checksum"
+          }
+          Start-Process $is -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER' -Wait
+
+      - name: Build the installer and zips
+        run: ./build-release.ps1 -SkipFeed
+
+      - name: Draft release
+        run: |
+          $files = "installer_output/SmartAwake_Setup_$env:VERSION.exe", "installer_output/SmartAwake_$($env:VERSION)_Portable.zip",
+                   "installer_output/SmartAwake_$($env:VERSION)_Portable_Lite.zip", "installer_output/SHA256SUMS.txt"
+          gh release create $env:GITHUB_REF_NAME @files --draft --verify-tag --title "Smart Awake $env:VERSION" --notes-file "$env:RUNNER_TEMP/notes.md"
+          if ($LASTEXITCODE) { throw "gh failed" }

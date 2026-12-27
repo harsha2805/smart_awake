@@ -1,0 +1,29 @@
+bin/
+obj/
+*.user
+*.suo
+.vs/
+*.snk
+installer_output/*
+.buildtmp/
+
+# Generated launch videos (brag-output/ and timestamped brag-output-YYYY-MM-DD-HHmmss/)
+brag-output*/
+
+# Local tool state
+.claude/settings.local.json
+.claude/scheduled_tasks.lock
+.impeccable/
+
+# Build caches and tool output
+.appdata/
+.buildout/
+.dotnet-home/
+graphify-out/
+
+# Internal docs, kept in the private archive repository
+/DESIGN.md
+/PRODUCT.md
+/.impeccable.md
+/CLAUDE.md
+/AGENTS.md

@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <UseWindowsForms>true</UseWindowsForms>
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- UseWPF drops these from the implicit usings. -->
+    <Using Include="System.IO" />
+    <Using Include="System.Net.Http" />
+    <Compile Include="../SmartAwake/UpdateService.cs" Link="UpdateService.cs" />
+    <Compile Include="../SmartAwake/TrayCountdownDisplay.cs" Link="TrayCountdownDisplay.cs" />
+    <Compile Include="../SmartAwake/TrayIconRenderer.cs" Link="TrayIconRenderer.cs" />
+    <Compile Include="../SmartAwake/SmartAwakeEngine.cs" Link="SmartAwakeEngine.cs" />
+    <Compile Include="../SmartAwake/NetworkActivityDetector.cs" Link="NetworkActivityDetector.cs" />
+    <Compile Include="../SmartAwake/IActivityDetector.cs" Link="IActivityDetector.cs" />
+    <Compile Include="../SmartAwake/SmartAwakeBehaviorOptions.cs" Link="SmartAwakeBehaviorOptions.cs" />
+    <Compile Include="../SmartAwake/DisplayBehaviorMode.cs" Link="DisplayBehaviorMode.cs" />
+    <Compile Include="../SmartAwake/AppSettingsStore.cs" Link="AppSettingsStore.cs" />
+    <Compile Include="../SmartAwake/SmartAwakeSettings.cs" Link="SmartAwakeSettings.cs" />
+    <Compile Include="../SmartAwake/AppearanceSettings.cs" Link="AppearanceSettings.cs" />
+    <Compile Include="../SmartAwake/SessionModels.cs" Link="SessionModels.cs" />
+    <Compile Include="../SmartAwake/ScheduledPowerAction.cs" Link="ScheduledPowerAction.cs" />
+    <Compile Include="../SmartAwake/PowerActionScheduler.cs" Link="PowerActionScheduler.cs" />
+    <Compile Include="../SmartAwake/HotkeyUtil.cs" Link="HotkeyUtil.cs" />
+    <Compile Include="../SmartAwake/StartupManager.cs" Link="StartupManager.cs" />
+    <Compile Include="../SmartAwake/ProcessActivityMonitor.cs" Link="ProcessActivityMonitor.cs" />
+  </ItemGroup>
+</Project>

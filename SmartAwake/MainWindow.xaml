@@ -1,0 +1,1402 @@
+<ui:FluentWindow x:Class="SmartAwake.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+        xmlns:local="clr-namespace:SmartAwake"
+        xmlns:sys="clr-namespace:System;assembly=mscorlib"
+        mc:Ignorable="d"
+        Title="Smart Awake"
+        Background="{DynamicResource WindowBrush}"
+        Foreground="{DynamicResource TextPrimaryBrush}"
+        Icon="Assets/Brand/smart-awake-v4.ico"
+        Width="940"
+        Height="680"
+        MinWidth="680"
+        MinHeight="560"
+        WindowStartupLocation="Manual"
+        ExtendsContentIntoTitleBar="True"
+        WindowBackdropType="Mica"
+        WindowCornerPreference="Round"
+        ResizeMode="CanResize"
+        FontFamily="Segoe UI Variable Text, Segoe UI"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        TextOptions.TextFormattingMode="Display">
+
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Styles.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+            <local:EnumDisplayConverter x:Key="EnumDisplayConverter"/>
+            <local:InverseBoolConverter x:Key="InverseBoolConverter"/>
+            <local:InverseBoolToVisibilityConverter x:Key="InverseBoolToVisibilityConverter"/>
+            <local:TaskGroupHeaderConverter x:Key="TaskGroupHeaderConverter"/>
+            <BooleanToVisibilityConverter x:Key="BoolToVisibilityConverter"/>
+
+            <!-- ── Mode columns ── -->
+            <Style x:Key="ModeColumnStyle" TargetType="Border">
+                <Setter Property="Background" Value="{DynamicResource CardBrush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}"/>
+                <Setter Property="BorderThickness" Value="1"/>
+                <Setter Property="CornerRadius" Value="12"/>
+                <Setter Property="Padding" Value="16,14,16,16"/>
+            </Style>
+            <!-- A locked column's contents fade back rather than snapping. -->
+            <Style x:Key="ColumnBodyStyle" TargetType="FrameworkElement">
+                <Style.Triggers>
+                    <Trigger Property="IsEnabled" Value="False">
+                        <Trigger.EnterActions>
+                            <BeginStoryboard>
+                                <Storyboard>
+                                    <DoubleAnimation Storyboard.TargetProperty="Opacity" To="0.45" Duration="0:0:0.22">
+                                        <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
+                                    </DoubleAnimation>
+                                </Storyboard>
+                            </BeginStoryboard>
+                        </Trigger.EnterActions>
+                        <Trigger.ExitActions>
+                            <BeginStoryboard>
+                                <Storyboard>
+                                    <DoubleAnimation Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.22">
+                                        <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
+                                    </DoubleAnimation>
+                                </Storyboard>
+                            </BeginStoryboard>
+                        </Trigger.ExitActions>
+                    </Trigger>
+                </Style.Triggers>
+            </Style>
+            <!-- Panels that swap in (download/task settings, the countdown) fade in. -->
+            <Style x:Key="FadeInOnShowStyle" TargetType="FrameworkElement">
+                <Style.Triggers>
+                    <Trigger Property="IsVisible" Value="True">
+                        <Trigger.EnterActions>
+                            <BeginStoryboard>
+                                <Storyboard>
+                                    <DoubleAnimation Storyboard.TargetProperty="Opacity" From="0" To="1" Duration="0:0:0.2">
+                                        <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
+                                    </DoubleAnimation>
+                                </Storyboard>
+                            </BeginStoryboard>
+                        </Trigger.EnterActions>
+                    </Trigger>
+                </Style.Triggers>
+            </Style>
+            <!-- Covers a locked column: any click there explains the lock and offers the way out. -->
+            <Style x:Key="LockShieldStyle" TargetType="Border">
+                <Setter Property="Background" Value="Transparent"/>
+                <Setter Property="Margin" Value="-16,-14,-16,-16"/>
+                <Setter Property="CornerRadius" Value="12"/>
+            </Style>
+            <Style x:Key="LockHintStyle" TargetType="Border">
+                <Setter Property="Background" Value="{DynamicResource OverlayBrush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource CardBorderStrongBrush}"/>
+                <Setter Property="BorderThickness" Value="1"/>
+                <Setter Property="CornerRadius" Value="10"/>
+                <Setter Property="Padding" Value="16,14"/>
+                <Setter Property="Margin" Value="14,0"/>
+                <Setter Property="MaxWidth" Value="280"/>
+                <Setter Property="VerticalAlignment" Value="Center"/>
+                <Setter Property="Visibility" Value="Collapsed"/>
+                <Setter Property="Cursor" Value="Arrow"/>
+            </Style>
+            <Style x:Key="ColumnTitleStyle" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="15"/>
+                <Setter Property="FontWeight" Value="SemiBold"/>
+                <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+                <Setter Property="VerticalAlignment" Value="Center"/>
+            </Style>
+            <Style x:Key="ColumnSubtitleStyle" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="12"/>
+                <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+                <Setter Property="TextWrapping" Value="Wrap"/>
+                <Setter Property="Margin" Value="0,3,0,0"/>
+            </Style>
+            <Style x:Key="OnBadgeStyle" TargetType="Border">
+                <Setter Property="Background" Value="{DynamicResource SuccessSoftBrush}"/>
+                <Setter Property="CornerRadius" Value="8"/>
+                <Setter Property="Padding" Value="7,1"/>
+                <Setter Property="Margin" Value="8,0,0,0"/>
+                <Setter Property="VerticalAlignment" Value="Center"/>
+                <Style.Triggers>
+                    <Trigger Property="IsVisible" Value="True">
+                        <Trigger.EnterActions>
+                            <BeginStoryboard>
+                                <Storyboard>
+                                    <DoubleAnimation Storyboard.TargetProperty="Opacity" From="0" To="1" Duration="0:0:0.25">
+                                        <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
+                                    </DoubleAnimation>
+                                </Storyboard>
+                            </BeginStoryboard>
+                        </Trigger.EnterActions>
+                    </Trigger>
+                </Style.Triggers>
+            </Style>
+            <!-- What Start will do. A fixed three-line box keeps the Start buttons level across columns;
+                 the end action leads the sentence, so trimming only ever cuts the condition. -->
+            <Style x:Key="PlanBoxStyle" TargetType="Border">
+                <Setter Property="Background" Value="{DynamicResource SubtleFillBrush}"/>
+                <Setter Property="CornerRadius" Value="6"/>
+                <Setter Property="Padding" Value="10,7"/>
+                <Setter Property="Margin" Value="0,0,0,10"/>
+            </Style>
+            <Style x:Key="PlanTextStyle" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="12"/>
+                <Setter Property="LineHeight" Value="16"/>
+                <Setter Property="Height" Value="48"/>
+                <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+                <Setter Property="TextWrapping" Value="Wrap"/>
+                <Setter Property="TextTrimming" Value="WordEllipsis"/>
+                <Setter Property="ToolTip" Value="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+            </Style>
+            <Style x:Key="ColumnActionStyle" TargetType="ui:Button" BasedOn="{StaticResource {x:Type ui:Button}}">
+                <Setter Property="Appearance" Value="Primary"/>
+                <Setter Property="Height" Value="34"/>
+                <Setter Property="HorizontalAlignment" Value="Stretch"/>
+                <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            </Style>
+            <Style x:Key="QuickChipStyle" TargetType="Button">
+                <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
+                <Setter Property="FontSize" Value="12"/>
+                <Setter Property="Cursor" Value="Hand"/>
+                <Setter Property="Margin" Value="0,0,6,6"/>
+                <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Border x:Name="Bd" Background="{DynamicResource SubtleFillBrush}" BorderBrush="Transparent"
+                                    BorderThickness="1" CornerRadius="11" Padding="11,3">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource HoverBrush}"/>
+                                    <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+                                </Trigger>
+                                <Trigger Property="IsKeyboardFocused" Value="True">
+                                    <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource TextPrimaryBrush}"/>
+                                </Trigger>
+                                <Trigger Property="IsPressed" Value="True">
+                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource PrimarySoftBrush}"/>
+                                    <Setter Property="Foreground" Value="{DynamicResource PrimaryBrush}"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <!-- ── Settings flyout: Windows 11–style grouped setting cards ── -->
+            <Style x:Key="SettingsGroupHeaderStyle" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="13"/>
+                <Setter Property="FontWeight" Value="SemiBold"/>
+                <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+                <Setter Property="Margin" Value="2,22,0,8"/>
+            </Style>
+            <Style x:Key="SettingsCardStyle" TargetType="Border">
+                <Setter Property="Background" Value="{DynamicResource SubtleFillBrush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}"/>
+                <Setter Property="BorderThickness" Value="1"/>
+                <Setter Property="CornerRadius" Value="8"/>
+                <Setter Property="Padding" Value="16,14"/>
+                <Setter Property="Margin" Value="0,0,0,4"/>
+            </Style>
+            <Style x:Key="SettingsIconStyle" TargetType="ui:SymbolIcon">
+                <Setter Property="FontSize" Value="20"/>
+                <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
+                <Setter Property="VerticalAlignment" Value="Center"/>
+                <Setter Property="Margin" Value="0,0,14,0"/>
+            </Style>
+            <Style x:Key="SettingsTitleStyle" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="13.5"/>
+                <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+                <Setter Property="TextWrapping" Value="Wrap"/>
+            </Style>
+            <Style x:Key="SettingsDescriptionStyle" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="12"/>
+                <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+                <Setter Property="TextWrapping" Value="Wrap"/>
+                <Setter Property="Margin" Value="0,2,0,0"/>
+            </Style>
+            <!-- Segmented choice (one template instead of a copy per option) -->
+            <Style x:Key="SegmentedOptionStyle" TargetType="RadioButton">
+                <Setter Property="Cursor" Value="Hand"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="RadioButton">
+                            <Border x:Name="Bd" Background="Transparent" CornerRadius="5" Padding="10,6">
+                                <TextBlock x:Name="Lbl" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Center"
+                                           Foreground="{DynamicResource TextMutedBrush}" Text="{TemplateBinding Content}"/>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource HoverBrush}"/>
+                                    <Setter TargetName="Lbl" Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
+                                </Trigger>
+                                <Trigger Property="IsChecked" Value="True">
+                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource PrimarySoftBrush}"/>
+                                    <Setter TargetName="Lbl" Property="Foreground" Value="{DynamicResource PrimaryBrush}"/>
+                                </Trigger>
+                                <Trigger Property="IsKeyboardFocused" Value="True">
+                                    <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource TextPrimaryBrush}"/>
+                                    <Setter TargetName="Bd" Property="BorderThickness" Value="1"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <Style x:Key="SubtleLinkStyle" TargetType="Hyperlink">
+                <Setter Property="Foreground" Value="{DynamicResource PrimaryBrush}"/>
+                <Setter Property="TextDecorations" Value="{x:Null}"/>
+                <Setter Property="Cursor" Value="Hand"/>
+                <Style.Triggers>
+                    <Trigger Property="IsMouseOver" Value="True">
+                        <Setter Property="TextDecorations" Value="Underline"/>
+                    </Trigger>
+                </Style.Triggers>
+            </Style>
+            <!-- Flyout panel slides in from the right each time it opens -->
+            <Style x:Key="SettingsPanelStyle" TargetType="Border">
+                <Setter Property="RenderTransform">
+                    <Setter.Value>
+                        <TranslateTransform X="0"/>
+                    </Setter.Value>
+                </Setter>
+                <Style.Triggers>
+                    <Trigger Property="IsVisible" Value="True">
+                        <Trigger.EnterActions>
+                            <BeginStoryboard>
+                                <Storyboard>
+                                    <DoubleAnimation Storyboard.TargetProperty="RenderTransform.X" From="36" To="0" Duration="0:0:0.22">
+                                        <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
+                                    </DoubleAnimation>
+                                    <DoubleAnimation Storyboard.TargetProperty="Opacity" From="0" To="1" Duration="0:0:0.18"/>
+                                </Storyboard>
+                            </BeginStoryboard>
+                        </Trigger.EnterActions>
+                    </Trigger>
+                </Style.Triggers>
+            </Style>
+
+
+
+
+
+            <!-- Breathing pulse: the core dot's opacity eases up and down. Pure
+                 opacity (GPU-composited) so it stays perfectly smooth. -->
+            <Storyboard x:Key="PulseStoryboard" RepeatBehavior="Forever" AutoReverse="True" Timeline.DesiredFrameRate="20">
+                <DoubleAnimation Storyboard.TargetName="StatusCoreDot" Storyboard.TargetProperty="Opacity"
+                                 From="0.35" To="1" Duration="0:0:0.7">
+                    <DoubleAnimation.EasingFunction><SineEase EasingMode="EaseInOut"/></DoubleAnimation.EasingFunction>
+                </DoubleAnimation>
+            </Storyboard>
+        </ResourceDictionary>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- ═══════ TITLE BAR (menu + system caption buttons + snap layouts) ═══════ -->
+        <!-- The Settings/About menu lives in the TitleBar's TrailingContent slot
+             (just left of the caption buttons). WPF-UI excludes that region from
+             the window drag area, so the items are reliably clickable — unlike an
+             element overlaid on the drag region, which the title bar swallows. -->
+        <ui:TitleBar Grid.Row="0" Title="Smart Awake"
+                     ButtonsForeground="{DynamicResource TextPrimaryBrush}"
+                     ButtonsBackground="{DynamicResource HoverBrush}">
+            <ui:TitleBar.TrailingContent>
+                <Menu Background="Transparent" VerticalAlignment="Center" Margin="0,0,6,0"
+                      WindowChrome.IsHitTestVisibleInChrome="True">
+                    <MenuItem Header="Settings" Icon="{ui:SymbolIcon Settings24}"
+                              Click="SettingsButton_OnClick"/>
+                    <MenuItem Header="About" Icon="{ui:SymbolIcon Info24}">
+                        <MenuItem IsEnabled="False">
+                            <MenuItem.Header>
+                                <TextBlock><Run Text="Smart Awake "/><Run Text="{Binding AppVersionText, Mode=OneWay}"/></TextBlock>
+                            </MenuItem.Header>
+                        </MenuItem>
+                        <MenuItem Header="Check for updates…" Icon="{ui:SymbolIcon ArrowSync24}"
+                                  Command="{Binding CheckForUpdatesCommand}"
+                                  IsEnabled="{Binding CanCheckForUpdates}"/>
+                        <Separator/>
+                        <MenuItem Header="Visit holostack.in" Icon="{ui:SymbolIcon Globe24}"
+                                  Click="AboutWebsite_OnClick"/>
+                    </MenuItem>
+                </Menu>
+            </ui:TitleBar.TrailingContent>
+        </ui:TitleBar>
+
+        <!-- ═══════ CONTENT: a status strip over the three modes as columns ═══════ -->
+        <!-- Everything fits about 920×660 without scrolling; the scroll viewer only
+             takes over when the window is made shorter than the content. -->
+        <ScrollViewer x:Name="MainScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                      ScrollChanged="MainScroll_OnScrollChanged">
+            <Border Padding="18,2,18,16" MinHeight="{Binding ViewportHeight, ElementName=MainScroll}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- ── Status strip: state, one live line, metrics, mouse mover ── -->
+                    <Border Grid.Row="0" CornerRadius="12" BorderThickness="1" BorderBrush="{DynamicResource CardBorderStrongBrush}"
+                            Padding="14,11,12,11" Margin="0,0,0,12">
+                        <Border.Background>
+                            <SolidColorBrush x:Name="StatusCardBrush" Color="{DynamicResource CardColor}"/>
+                        </Border.Background>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*" MinWidth="120"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+
+                            <Grid Width="34" Height="34" Margin="0,0,10,0" VerticalAlignment="Center">
+                                <Ellipse Width="24" Height="24" Opacity="0.16" IsHitTestVisible="False"
+                                         HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <Ellipse.Fill>
+                                        <SolidColorBrush x:Name="StatusRingBrush" Color="{DynamicResource TextMutedColor}"/>
+                                    </Ellipse.Fill>
+                                </Ellipse>
+                                <Ellipse x:Name="StatusCoreDot" Width="12" Height="12"
+                                         HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <Ellipse.Fill>
+                                        <SolidColorBrush x:Name="StatusDotBrush" Color="{DynamicResource TextMutedColor}"/>
+                                    </Ellipse.Fill>
+                                </Ellipse>
+                            </Grid>
+
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" ToolTip="{Binding StatusDescription}">
+                                <TextBlock FontSize="15" FontWeight="Bold" Text="{Binding StatusIndicatorText}">
+                                    <TextBlock.Foreground>
+                                        <SolidColorBrush x:Name="StatusStateBrush" Color="{DynamicResource TextMutedColor}"/>
+                                    </TextBlock.Foreground>
+                                </TextBlock>
+                                <TextBlock FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,1,0,0"
+                                           TextTrimming="CharacterEllipsis" Text="{Binding StatusLineText}"/>
+                            </StackPanel>
+
+                            <!-- Live metrics -->
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+                                <StackPanel Margin="0,0,18,0">
+                                    <TextBlock Style="{StaticResource MetricLabelTextStyle}" Margin="0,0,0,1" Text="Download"/>
+                                    <TextBlock Style="{StaticResource MetricValueTextStyle}" FontSize="15" Text="{Binding FormattedSpeed}"/>
+                                </StackPanel>
+                                <StackPanel Margin="0,0,18,0"
+                                            Visibility="{Binding ShowTaskCpuMetric, Converter={StaticResource BoolToVisibilityConverter}}">
+                                    <TextBlock Style="{StaticResource MetricLabelTextStyle}" Margin="0,0,0,1" Text="Task CPU"/>
+                                    <TextBlock Style="{StaticResource MetricValueTextStyle}" FontSize="15" Text="{Binding TaskCpuText}"/>
+                                </StackPanel>
+                                <StackPanel Margin="0,0,16,0"
+                                            Visibility="{Binding ShowIdleMetric, Converter={StaticResource BoolToVisibilityConverter}}">
+                                    <TextBlock Style="{StaticResource MetricLabelTextStyle}" Margin="0,0,0,1" Text="Idle for"/>
+                                    <TextBlock Style="{StaticResource MetricValueTextStyle}" FontSize="15" Text="{Binding IdleTime}"/>
+                                </StackPanel>
+                            </StackPanel>
+
+                            <Rectangle Grid.Column="3" Width="1" Margin="0,2,14,2" Fill="{DynamicResource CardBorderBrush}"/>
+
+                            <!-- Mouse mover: runs alongside any mode -->
+                            <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center">
+                                <ui:ToggleSwitch VerticalAlignment="Center"
+                                                 IsChecked="{Binding MouseSimRunning, Mode=OneWay}"
+                                                 Command="{Binding ToggleMouseSimCommand}"
+                                                 AutomationProperties.Name="Mouse mover"
+                                                 ToolTip="{Binding MouseSimScheduleText}"/>
+                                <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
+                                    <TextBlock FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Text="Mouse mover"/>
+                                    <TextBlock FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" Text="{Binding MouseSimShortText}"/>
+                                </StackPanel>
+                                <ui:Button Appearance="Transparent" Icon="{ui:SymbolIcon Options24}" Margin="6,0,0,0" Padding="7"
+                                           VerticalAlignment="Center"
+                                           ToolTip="Mouse mover options" AutomationProperties.Name="Mouse mover options"
+                                           Click="SettingsButton_OnClick"/>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <!-- ── Narrow windows: one column at a time behind a mode switch ── -->
+                    <Border x:Name="ModeTabs" Grid.Row="1" Visibility="Collapsed" Margin="0,0,0,12"
+                            Background="{DynamicResource SubtleFillBrush}" CornerRadius="8" Padding="3">
+                        <UniformGrid Columns="3">
+                            <RadioButton GroupName="MainMode" Style="{StaticResource SegmentedOptionStyle}" Content="Until work finishes"
+                                         IsChecked="{Binding IsStayAwakeModeSelected, Mode=TwoWay}" IsEnabled="{Binding CanChangeMode}"/>
+                            <RadioButton GroupName="MainMode" Style="{StaticResource SegmentedOptionStyle}" Content="Keep awake"
+                                         IsChecked="{Binding IsIndefiniteModeSelected, Mode=TwoWay}" IsEnabled="{Binding CanChangeMode}"/>
+                            <RadioButton GroupName="MainMode" Style="{StaticResource SegmentedOptionStyle}" Content="Power timer"
+                                         IsChecked="{Binding IsPowerTimerModeSelected, Mode=TwoWay}" IsEnabled="{Binding CanChangeMode}"/>
+                        </UniformGrid>
+                    </Border>
+
+                    <!-- ── The three modes. Each owns its settings, plan line and Start;
+                         while one runs, the other two dim and lock. ── -->
+                    <Grid x:Name="ModeColumns" Grid.Row="2">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="1.3*"/>
+                            <ColumnDefinition Width="12"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="12"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+
+                        <!-- ═ Until work finishes ═ -->
+                        <Border x:Name="SessionColumn" Grid.Column="0">
+                            <Border.Style>
+                                <Style TargetType="Border" BasedOn="{StaticResource ModeColumnStyle}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsSessionActive}" Value="True">
+                                            <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBrush}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <Grid>
+                            <DockPanel LastChildFill="True" Style="{StaticResource ColumnBodyStyle}" IsEnabled="{Binding IsSessionColumnEnabled}">
+                                <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Style="{StaticResource ColumnTitleStyle}" Text="Until work finishes"/>
+                                        <Border Style="{StaticResource OnBadgeStyle}"
+                                                Visibility="{Binding IsSessionActive, Converter={StaticResource BoolToVisibilityConverter}}">
+                                            <TextBlock FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource SuccessBrush}" Text="ON"/>
+                                        </Border>
+                                    </StackPanel>
+                                    <TextBlock Style="{StaticResource ColumnSubtitleStyle}" Text="Stay awake while something runs, then act."/>
+                                </StackPanel>
+
+                                <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+                                    <Border Style="{StaticResource PlanBoxStyle}">
+                                        <TextBlock Style="{StaticResource PlanTextStyle}" Text="{Binding SessionPlanText}"/>
+                                    </Border>
+                                    <ui:Button HorizontalAlignment="Stretch" Content="{Binding SessionButtonText}" Command="{Binding StartStopSessionCommand}">
+                                        <ui:Button.Style>
+                                            <Style TargetType="ui:Button" BasedOn="{StaticResource ColumnActionStyle}">
+                                                <Setter Property="Icon" Value="{ui:SymbolIcon Play24}"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsSessionActive}" Value="True">
+                                                        <Setter Property="Appearance" Value="Secondary"/>
+                                                        <Setter Property="Icon" Value="{ui:SymbolIcon Stop24}"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </ui:Button.Style>
+                                    </ui:Button>
+                                </StackPanel>
+
+                                <StackPanel IsEnabled="{Binding CanEditSessionConfig}">
+                                    <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Waiting for"/>
+                                    <ComboBox HorizontalAlignment="Stretch" Margin="0,0,0,12"
+                                              ItemsSource="{Binding AvailableConditions}"
+                                              SelectedItem="{Binding SelectedCondition, Mode=TwoWay}"
+                                              AutomationProperties.Name="Waiting for">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding Converter={StaticResource EnumDisplayConverter}}"/>
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+
+                                    <!-- Downloads -->
+                                    <Grid Margin="0,0,0,12" Style="{StaticResource FadeInOnShowStyle}"
+                                          Visibility="{Binding IsDownloadConditionSelected, Converter={StaticResource BoolToVisibilityConverter}}"
+                                          ToolTip="Downloads count as finished when traffic stays below this speed for this long.">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="10"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Below (KB/s)"/>
+                                            <ui:TextBox ClearButtonEnabled="False" AutomationProperties.Name="Download threshold in KB per second"
+                                                        Text="{Binding ThresholdKbpsInput, UpdateSourceTrigger=PropertyChanged}"/>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2">
+                                            <TextBlock Style="{StaticResource FieldLabelStyle}" Text="For (min)"/>
+                                            <ui:TextBox ClearButtonEnabled="False" AutomationProperties.Name="Idle minutes"
+                                                        Text="{Binding IdleTimeoutInput, UpdateSourceTrigger=PropertyChanged}"/>
+                                        </StackPanel>
+                                    </Grid>
+
+                                    <!-- A specific task -->
+                                    <StackPanel Margin="0,0,0,12" Style="{StaticResource FadeInOnShowStyle}"
+                                                Visibility="{Binding IsTaskConditionSelected, Converter={StaticResource BoolToVisibilityConverter}}">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Running task"/>
+                                            <TextBlock Grid.Column="1" FontSize="11" Foreground="{DynamicResource TextMutedBrush}"
+                                                       Margin="0,0,0,6" VerticalAlignment="Bottom" Text="{Binding TaskSearchSummary}"/>
+                                        </Grid>
+                                        <!-- Select2-style picker: the dropdown opens with a search box above the filtered list -->
+                                        <Grid Margin="0,0,0,4">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="8"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <ToggleButton x:Name="TaskPickerToggle" Grid.Column="0"
+                                                          HorizontalAlignment="Stretch"
+                                                          ToolTip="{Binding SelectedTask.Details}"
+                                                          IsChecked="{Binding IsOpen, ElementName=TaskPickerPopup, Mode=TwoWay}"
+                                                          IsHitTestVisible="{Binding IsOpen, ElementName=TaskPickerPopup, Converter={StaticResource InverseBoolConverter}}"
+                                                          AutomationProperties.Name="Running task"
+                                                          PreviewKeyDown="TaskPickerToggle_OnPreviewKeyDown"
+                                                          PreviewTextInput="TaskPickerToggle_OnPreviewTextInput">
+                                                <ToggleButton.Template>
+                                                    <ControlTemplate TargetType="ToggleButton">
+                                                        <Border x:Name="Bd" MinHeight="34" Padding="11,5,10,6"
+                                                                Background="{DynamicResource ComboBoxBackground}"
+                                                                BorderBrush="{DynamicResource ComboBoxBorderBrush}"
+                                                                BorderThickness="1" CornerRadius="{DynamicResource ControlCornerRadius}">
+                                                            <Grid>
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="*"/>
+                                                                    <ColumnDefinition Width="Auto"/>
+                                                                </Grid.ColumnDefinitions>
+                                                                <DockPanel>
+                                                                    <Image DockPanel.Dock="Left" Width="16" Height="16" Margin="0,0,9,0" VerticalAlignment="Center"
+                                                                           Source="{Binding SelectedTask.Icon}"
+                                                                           RenderOptions.BitmapScalingMode="HighQuality"/>
+                                                                    <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                                                               Foreground="{DynamicResource ComboBoxForeground}"
+                                                                               Text="{Binding SelectedTask.DisplayName}"/>
+                                                                </DockPanel>
+                                                                <TextBlock x:Name="Placeholder" VerticalAlignment="Center" Visibility="Collapsed"
+                                                                           Foreground="{DynamicResource TextMutedBrush}" Text="{Binding TaskPickerPlaceholder}"/>
+                                                                <ui:SymbolIcon Grid.Column="1" Symbol="ChevronDown24" FontSize="12" Margin="10,0,0,0"
+                                                                               VerticalAlignment="Center"
+                                                                               Foreground="{DynamicResource ComboBoxDropDownGlyphForeground}"/>
+                                                            </Grid>
+                                                        </Border>
+                                                        <ControlTemplate.Triggers>
+                                                            <DataTrigger Binding="{Binding SelectedTask}" Value="{x:Null}">
+                                                                <Setter TargetName="Placeholder" Property="Visibility" Value="Visible"/>
+                                                            </DataTrigger>
+                                                            <Trigger Property="IsMouseOver" Value="True">
+                                                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ComboBoxBackgroundPointerOver}"/>
+                                                            </Trigger>
+                                                            <Trigger Property="IsChecked" Value="True">
+                                                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource PrimaryBrush}"/>
+                                                            </Trigger>
+                                                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource TextPrimaryBrush}"/>
+                                                            </Trigger>
+                                                            <Trigger Property="IsEnabled" Value="False">
+                                                                <Setter TargetName="Bd" Property="Opacity" Value="0.6"/>
+                                                            </Trigger>
+                                                        </ControlTemplate.Triggers>
+                                                    </ControlTemplate>
+                                                </ToggleButton.Template>
+                                            </ToggleButton>
+                                            <!-- Opaque on purpose: a transparent (layered) popup is redrawn through a slow
+                                                 copy on every frame, which made typing and scrolling stutter. Windows 11
+                                                 rounds its corners instead (see TaskPickerPopup_OnOpened). -->
+                                            <Popup x:Name="TaskPickerPopup" StaysOpen="False" AllowsTransparency="False"
+                                                   Placement="Bottom" VerticalOffset="4"
+                                                   PlacementTarget="{Binding ElementName=TaskPickerToggle}"
+                                                   Opened="TaskPickerPopup_OnOpened" Closed="TaskPickerPopup_OnClosed">
+                                                <Border Width="{Binding ActualWidth, ElementName=TaskPickerToggle}" Padding="6"
+                                                        MouseWheel="TaskPickerPanel_OnMouseWheel"
+                                                        Background="{DynamicResource ComboBoxDropDownBackground}"
+                                                        BorderBrush="{DynamicResource ComboBoxDropDownBorderBrush}"
+                                                        BorderThickness="1">
+                                                    <StackPanel>
+                                                        <ui:TextBox x:Name="TaskSearchBox" Margin="0,0,0,6"
+                                                                    PlaceholderText="Search by app name, window title, or PID"
+                                                                    Icon="{ui:SymbolIcon Search24}" ClearButtonEnabled="True"
+                                                                    AutomationProperties.Name="Search running tasks"
+                                                                    Text="{Binding TaskSearchText, UpdateSourceTrigger=PropertyChanged}"
+                                                                    PreviewKeyDown="TaskSearchBox_OnPreviewKeyDown"/>
+                                                        <!-- Laid out like Task Manager: Apps / Background processes sections, one row per
+                                                             executable with its process count, expandable into its processes. -->
+                                                        <ListBox x:Name="TaskList" MaxHeight="340"
+                                                                 ItemsSource="{Binding VisibleTasks}"
+                                                                 IsSynchronizedWithCurrentItem="False"
+                                                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                                                 VirtualizingPanel.IsVirtualizingWhenGrouping="True"
+                                                                 VirtualizingPanel.ScrollUnit="Pixel"
+                                                                 VirtualizingPanel.VirtualizationMode="Recycling"
+                                                                 PreviewMouseLeftButtonUp="TaskList_OnPreviewMouseLeftButtonUp"
+                                                                 AutomationProperties.Name="Running tasks">
+                                                            <ListBox.ItemContainerStyle>
+                                                                <!-- Compact rows, closer to Task Manager's density -->
+                                                                <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                                                                    <Setter Property="Padding" Value="6,5"/>
+                                                                    <Setter Property="Margin" Value="0,1"/>
+                                                                    <Setter Property="MinHeight" Value="0"/>
+                                                                </Style>
+                                                            </ListBox.ItemContainerStyle>
+                                                            <ListBox.GroupStyle>
+                                                                <GroupStyle>
+                                                                    <GroupStyle.HeaderTemplate>
+                                                                        <DataTemplate>
+                                                                            <TextBlock Margin="10,10,0,4" FontSize="12" FontWeight="SemiBold"
+                                                                                       Foreground="{DynamicResource TextSecondaryBrush}">
+                                                                                <TextBlock.Text>
+                                                                                    <MultiBinding Converter="{StaticResource TaskGroupHeaderConverter}">
+                                                                                        <Binding Path="Name"/>
+                                                                                        <Binding Path="ItemCount"/>
+                                                                                        <Binding Path="Items"/>
+                                                                                    </MultiBinding>
+                                                                                </TextBlock.Text>
+                                                                            </TextBlock>
+                                                                        </DataTemplate>
+                                                                    </GroupStyle.HeaderTemplate>
+                                                                </GroupStyle>
+                                                            </ListBox.GroupStyle>
+                                                            <ListBox.ItemTemplate>
+                                                                <DataTemplate>
+                                                                    <!-- Long names are trimmed; the tooltip shows the full name, executable, PIDs and window title -->
+                                                                    <Grid ToolTip="{Binding Details}" Background="Transparent">
+                                                                        <Grid.ColumnDefinitions>
+                                                                            <ColumnDefinition Width="22"/>
+                                                                            <ColumnDefinition Width="Auto"/>
+                                                                            <ColumnDefinition Width="Auto"/>
+                                                                            <ColumnDefinition Width="Auto"/>
+                                                                            <ColumnDefinition Width="*"/>
+                                                                        </Grid.ColumnDefinitions>
+                                                                        <!-- Expands/collapses a group; a click here doesn't pick the row -->
+                                                                        <Border x:Name="ExpandGlyph" Width="20" Height="20" CornerRadius="4"
+                                                                                Background="Transparent" Cursor="Hand"
+                                                                                ToolTip="Show its processes"
+                                                                                Visibility="{Binding HasChildren, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                                            <ui:SymbolIcon x:Name="Chevron" Symbol="ChevronRight20" FontSize="11"
+                                                                                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                                                           Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                                                        </Border>
+                                                                        <Image x:Name="RowIcon" Grid.Column="1" Width="16" Height="16" Margin="4,0,10,0"
+                                                                               VerticalAlignment="Center" Source="{Binding Icon}"
+                                                                               RenderOptions.BitmapScalingMode="HighQuality"/>
+                                                                        <TextBlock Grid.Column="2" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                                                                   MaxWidth="420" Text="{Binding RowTitle}"/>
+                                                                        <TextBlock Grid.Column="3" VerticalAlignment="Center" Margin="6,0,0,0"
+                                                                                   Foreground="{DynamicResource TextSecondaryBrush}" Text="{Binding RowCount}"/>
+                                                                        <TextBlock Grid.Column="4" VerticalAlignment="Center" Margin="14,0,4,0"
+                                                                                   FontSize="12" TextTrimming="CharacterEllipsis" TextAlignment="Right"
+                                                                                   Foreground="{DynamicResource TextMutedBrush}" Text="{Binding RowDetail}"/>
+                                                                    </Grid>
+                                                                    <DataTemplate.Triggers>
+                                                                        <DataTrigger Binding="{Binding IsExpanded}" Value="True">
+                                                                            <Setter TargetName="Chevron" Property="Symbol" Value="ChevronDown20"/>
+                                                                            <Setter TargetName="ExpandGlyph" Property="ToolTip" Value="Hide its processes"/>
+                                                                        </DataTrigger>
+                                                                        <!-- A group's processes sit indented under it, like Task Manager -->
+                                                                        <DataTrigger Binding="{Binding IsChild}" Value="True">
+                                                                            <Setter TargetName="RowIcon" Property="Margin" Value="22,0,10,0"/>
+                                                                        </DataTrigger>
+                                                                        <Trigger SourceName="ExpandGlyph" Property="IsMouseOver" Value="True">
+                                                                            <Setter TargetName="ExpandGlyph" Property="Background" Value="{DynamicResource SubtleFillBrush}"/>
+                                                                        </Trigger>
+                                                                    </DataTemplate.Triggers>
+                                                                </DataTemplate>
+                                                            </ListBox.ItemTemplate>
+                                                        </ListBox>
+                                                        <TextBlock FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="8,6"
+                                                                   Text="No running app matches that search."
+                                                                   Visibility="{Binding HasNoTaskMatches, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                                                    </StackPanel>
+                                                </Border>
+                                            </Popup>
+                                            <ui:Button Grid.Column="2" Appearance="Secondary" Padding="9,0"
+                                                       AutomationProperties.Name="Refresh running apps"
+                                                       Icon="{ui:SymbolIcon ArrowClockwise24}"
+                                                       VerticalAlignment="Stretch"
+                                                       ToolTip="Reload the list of running apps"
+                                                       Command="{Binding RefreshTasksCommand}"/>
+                                        </Grid>
+                                        <Grid Margin="0,8,0,0"
+                                              ToolTip="The task counts as finished when it exits, or when its CPU stays under this level for this long.">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="10"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel>
+                                                <TextBlock Style="{StaticResource FieldLabelStyle}" Text="CPU below (%)"/>
+                                                <ui:TextBox ClearButtonEnabled="False" AutomationProperties.Name="CPU idle threshold percent"
+                                                            Text="{Binding TaskCpuThresholdInput, UpdateSourceTrigger=PropertyChanged}"/>
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="2">
+                                                <TextBlock Style="{StaticResource FieldLabelStyle}" Text="For (min)"/>
+                                                <ui:TextBox ClearButtonEnabled="False" AutomationProperties.Name="Task idle minutes"
+                                                            Text="{Binding TaskIdleMinutesInput, UpdateSourceTrigger=PropertyChanged}"/>
+                                            </StackPanel>
+                                        </Grid>
+                                    </StackPanel>
+
+                                    <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Then"/>
+                                    <ComboBox HorizontalAlignment="Stretch" Margin="0,0,0,12"
+                                              ItemsSource="{Binding AvailableEndActions}"
+                                              SelectedItem="{Binding SelectedEndAction, Mode=TwoWay}"
+                                              AutomationProperties.Name="When it finishes">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding Converter={StaticResource EnumDisplayConverter}}"/>
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+
+                                    <!-- Max-duration safety cap -->
+                                    <StackPanel Orientation="Horizontal"
+                                                ToolTip="Whichever comes first, the work finishing or this time limit, runs the action.">
+                                        <CheckBox VerticalAlignment="Center" Margin="-11,0,0,0" IsChecked="{Binding UseMaxDurationCap, Mode=TwoWay}">
+                                            <TextBlock FontSize="13" Foreground="{DynamicResource TextPrimaryBrush}" Text="Or force it after"/>
+                                        </CheckBox>
+                                        <ui:TextBox Width="58" Margin="8,0,6,0" ClearButtonEnabled="False" VerticalAlignment="Center"
+                                                    AutomationProperties.Name="Force after hours"
+                                                    IsEnabled="{Binding UseMaxDurationCap}"
+                                                    Text="{Binding MaxDurationHoursInput, UpdateSourceTrigger=PropertyChanged}"/>
+                                        <TextBlock FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" Text="h"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </DockPanel>
+                            <!-- Locked while another mode runs: a click explains why and offers to stop it. -->
+                            <Border Style="{StaticResource LockShieldStyle}"
+                                    Visibility="{Binding IsSessionColumnEnabled, Converter={StaticResource InverseBoolToVisibilityConverter}}"
+                                    MouseLeftButtonUp="LockedColumn_OnMouseLeftButtonUp">
+                                <Border x:Name="SessionLockHint" Style="{StaticResource LockHintStyle}">
+                                    <Border.RenderTransform>
+                                        <TranslateTransform/>
+                                    </Border.RenderTransform>
+                                    <StackPanel>
+                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                                            <ui:SymbolIcon Symbol="LockClosed24" FontSize="15" Foreground="{DynamicResource PrimaryBrush}"
+                                                           VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                            <TextBlock FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"
+                                                       VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding LockHintTitle}"/>
+                                        </StackPanel>
+                                        <TextBlock FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"
+                                                   Margin="23,0,0,12" Text="{Binding LockHintBody}"/>
+                                        <ui:Button HorizontalAlignment="Stretch" Appearance="Secondary"
+                                                   Icon="{ui:SymbolIcon Stop24}"
+                                                   Content="{Binding StopRunningButtonText}"
+                                                   Command="{Binding StopRunningCommand}"/>
+                                    </StackPanel>
+                                </Border>
+                            </Border>
+                            </Grid>
+                        </Border>
+
+                        <!-- ═ Keep awake ═ -->
+                        <Border x:Name="HoldColumn" Grid.Column="2">
+                            <Border.Style>
+                                <Style TargetType="Border" BasedOn="{StaticResource ModeColumnStyle}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsIndefiniteActive}" Value="True">
+                                            <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBrush}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <Grid>
+                            <DockPanel LastChildFill="True" Style="{StaticResource ColumnBodyStyle}" IsEnabled="{Binding IsHoldColumnEnabled}">
+                                <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Style="{StaticResource ColumnTitleStyle}" Text="Keep awake"/>
+                                        <Border Style="{StaticResource OnBadgeStyle}"
+                                                Visibility="{Binding IsIndefiniteActive, Converter={StaticResource BoolToVisibilityConverter}}">
+                                            <TextBlock FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource SuccessBrush}" Text="ON"/>
+                                        </Border>
+                                    </StackPanel>
+                                    <TextBlock Style="{StaticResource ColumnSubtitleStyle}" Text="No condition, just stay awake."/>
+                                </StackPanel>
+
+                                <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+                                    <Border Style="{StaticResource PlanBoxStyle}">
+                                        <TextBlock Style="{StaticResource PlanTextStyle}" Text="{Binding HoldPlanText}"/>
+                                    </Border>
+                                    <ui:Button HorizontalAlignment="Stretch" Content="{Binding IndefiniteButtonText}" Command="{Binding ToggleIndefiniteCommand}">
+                                        <ui:Button.Style>
+                                            <Style TargetType="ui:Button" BasedOn="{StaticResource ColumnActionStyle}">
+                                                <Setter Property="Icon" Value="{ui:SymbolIcon Play24}"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsIndefiniteActive}" Value="True">
+                                                        <Setter Property="Appearance" Value="Secondary"/>
+                                                        <Setter Property="Icon" Value="{ui:SymbolIcon Stop24}"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </ui:Button.Style>
+                                    </ui:Button>
+                                </StackPanel>
+
+                                <StackPanel>
+                                    <StackPanel IsEnabled="{Binding CanEditHoldConfig}">
+                                        <TextBlock Style="{StaticResource FieldLabelStyle}" Text="How long?"/>
+                                        <RadioButton GroupName="HoldLength" Margin="0,2,0,0"
+                                                     IsChecked="{Binding HoldIndefinitely, Mode=TwoWay}"
+                                                     AutomationProperties.Name="Until I turn it off">
+                                            <TextBlock FontSize="13" Foreground="{DynamicResource TextPrimaryBrush}" Text="Until I turn it off"/>
+                                        </RadioButton>
+                                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                            <RadioButton GroupName="HoldLength" VerticalAlignment="Center" MinWidth="0"
+                                                         IsChecked="{Binding UseHoldUntil, Mode=TwoWay}"
+                                                         AutomationProperties.Name="Until a specific time">
+                                                <TextBlock FontSize="13" Foreground="{DynamicResource TextPrimaryBrush}" Text="Until"/>
+                                            </RadioButton>
+                                            <ui:TextBox Width="92" Margin="4,0,0,0" ClearButtonEnabled="False"
+                                                        VerticalAlignment="Center" PlaceholderText="18:30"
+                                                        AutomationProperties.Name="Time to stop holding"
+                                                        IsEnabled="{Binding UseHoldUntil}"
+                                                        Text="{Binding HoldUntilTimeInput, UpdateSourceTrigger=PropertyChanged}"/>
+                                        </StackPanel>
+                                    </StackPanel>
+
+                                    <CheckBox Margin="-11,16,0,0" IsChecked="{Binding RememberIndefiniteHold, Mode=TwoWay}"
+                                              ToolTip="If the PC restarts or Smart Awake closes while holding, the hold starts again the next time Smart Awake opens, unless its stop time has passed.">
+                                        <TextBlock FontSize="13" Foreground="{DynamicResource TextPrimaryBrush}" Text="Resume after a restart"/>
+                                    </CheckBox>
+                                    <!-- Only needed while the app doesn't already open with Windows. -->
+                                    <TextBlock FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="17,2,0,0"
+                                               Text="Needs “Start with Windows” in Settings.">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding StartWithWindows}" Value="True">
+                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </StackPanel>
+                            </DockPanel>
+                            <!-- Locked while another mode runs: a click explains why and offers to stop it. -->
+                            <Border Style="{StaticResource LockShieldStyle}"
+                                    Visibility="{Binding IsHoldColumnEnabled, Converter={StaticResource InverseBoolToVisibilityConverter}}"
+                                    MouseLeftButtonUp="LockedColumn_OnMouseLeftButtonUp">
+                                <Border x:Name="HoldLockHint" Style="{StaticResource LockHintStyle}">
+                                    <Border.RenderTransform>
+                                        <TranslateTransform/>
+                                    </Border.RenderTransform>
+                                    <StackPanel>
+                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                                            <ui:SymbolIcon Symbol="LockClosed24" FontSize="15" Foreground="{DynamicResource PrimaryBrush}"
+                                                           VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                            <TextBlock FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"
+                                                       VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding LockHintTitle}"/>
+                                        </StackPanel>
+                                        <TextBlock FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"
+                                                   Margin="23,0,0,12" Text="{Binding LockHintBody}"/>
+                                        <ui:Button HorizontalAlignment="Stretch" Appearance="Secondary"
+                                                   Icon="{ui:SymbolIcon Stop24}"
+                                                   Content="{Binding StopRunningButtonText}"
+                                                   Command="{Binding StopRunningCommand}"/>
+                                    </StackPanel>
+                                </Border>
+                            </Border>
+                            </Grid>
+                        </Border>
+
+                        <!-- ═ Power timer ═ -->
+                        <Border x:Name="PowerColumn" Grid.Column="4">
+                            <Border.Style>
+                                <Style TargetType="Border" BasedOn="{StaticResource ModeColumnStyle}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsPowerCountdownVisible}" Value="True">
+                                            <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBrush}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <Grid>
+                            <DockPanel LastChildFill="True" Style="{StaticResource ColumnBodyStyle}" IsEnabled="{Binding IsPowerColumnEnabled}">
+                                <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Style="{StaticResource ColumnTitleStyle}" Text="Power timer"/>
+                                        <Border Style="{StaticResource OnBadgeStyle}"
+                                                Visibility="{Binding IsPowerCountdownVisible, Converter={StaticResource BoolToVisibilityConverter}}">
+                                            <TextBlock FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource SuccessBrush}" Text="ON"/>
+                                        </Border>
+                                    </StackPanel>
+                                    <TextBlock Style="{StaticResource ColumnSubtitleStyle}" Text="Sleep or shut down after a countdown."/>
+                                </StackPanel>
+                            <Grid>
+                                <DockPanel LastChildFill="True">
+                                    <DockPanel.Style>
+                                        <Style TargetType="DockPanel">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsPowerCountdownVisible}" Value="True">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </DockPanel.Style>
+
+                                    <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+                                        <Border Style="{StaticResource PlanBoxStyle}">
+                                            <TextBlock Style="{StaticResource PlanTextStyle}" Text="{Binding PowerPlanText}"/>
+                                        </Border>
+                                        <ui:Button HorizontalAlignment="Stretch" Content="Start timer" Style="{StaticResource ColumnActionStyle}"
+                                                   Icon="{ui:SymbolIcon Play24}"
+                                                   Command="{Binding SchedulePowerAfterCommand}"/>
+                                    </StackPanel>
+
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Action"/>
+                                        <ComboBox HorizontalAlignment="Stretch" Margin="0,0,0,12"
+                                                  ItemsSource="{Binding AvailablePowerActions}"
+                                                  SelectedItem="{Binding SelectedPowerAction, Mode=TwoWay}"
+                                                  AutomationProperties.Name="Power action">
+                                            <ComboBox.ItemTemplate>
+                                                <DataTemplate>
+                                                    <TextBlock Text="{Binding Converter={StaticResource EnumDisplayConverter}}"/>
+                                                </DataTemplate>
+                                            </ComboBox.ItemTemplate>
+                                        </ComboBox>
+
+                                        <TextBlock Style="{StaticResource FieldLabelStyle}" Text="After (min)"/>
+                                        <ui:TextBox ClearButtonEnabled="False" Margin="0,0,0,8"
+                                                    AutomationProperties.Name="Timer minutes"
+                                                    Text="{Binding PowerAfterMinutesInput, UpdateSourceTrigger=PropertyChanged}"/>
+                                        <WrapPanel Margin="0,0,0,14">
+                                            <Button Style="{StaticResource QuickChipStyle}" Content="15" CommandParameter="15" Command="{Binding SetPowerMinutesCommand}"/>
+                                            <Button Style="{StaticResource QuickChipStyle}" Content="30" CommandParameter="30" Command="{Binding SetPowerMinutesCommand}"/>
+                                            <Button Style="{StaticResource QuickChipStyle}" Content="60" CommandParameter="60" Command="{Binding SetPowerMinutesCommand}"/>
+                                            <Button Style="{StaticResource QuickChipStyle}" Content="90" CommandParameter="90" Command="{Binding SetPowerMinutesCommand}"/>
+                                            <Button Style="{StaticResource QuickChipStyle}" Content="120" CommandParameter="120" Command="{Binding SetPowerMinutesCommand}"/>
+                                        </WrapPanel>
+
+                                        <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Counts"/>
+                                        <Border Background="{DynamicResource SubtleFillBrush}" CornerRadius="6" Padding="2"
+                                                ToolTip="{Binding PowerTimerClockDescription}">
+                                            <UniformGrid Columns="2">
+                                                <RadioButton GroupName="PowerTimerClock" Style="{StaticResource SegmentedOptionStyle}"
+                                                             Content="Windows clock"
+                                                             AutomationProperties.Name="Timer follows the Windows clock"
+                                                             IsChecked="{Binding IsPowerTimerFollowingClock, Mode=TwoWay}"/>
+                                                <RadioButton GroupName="PowerTimerClock" Style="{StaticResource SegmentedOptionStyle}"
+                                                             Content="Real time"
+                                                             AutomationProperties.Name="Timer counts real time"
+                                                             IsChecked="{Binding IsPowerTimerRealTime, Mode=TwoWay}"/>
+                                            </UniformGrid>
+                                        </Border>
+                                    </StackPanel>
+                                </DockPanel>
+
+                                <!-- Armed: the countdown takes the place of the settings -->
+                                <Border Style="{StaticResource FadeInOnShowStyle}"
+                                        Visibility="{Binding IsPowerCountdownVisible, Converter={StaticResource BoolToVisibilityConverter}}">
+                                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="8">
+                                        <TextBlock Style="{StaticResource OverlayCountdownTextStyle}" Text="{Binding PowerCountdownText}"/>
+                                        <TextBlock Style="{StaticResource OverlayDetailTextStyle}" TextWrapping="Wrap" TextAlignment="Center" Text="{Binding PowerOverlayDetail}"/>
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,16,0,0">
+                                            <ui:Button Content="{Binding PowerPauseButtonText}" Appearance="Secondary" MinWidth="84" Margin="0,0,8,0" Command="{Binding PauseResumePowerCommand}"/>
+                                            <ui:Button Content="Cancel" Appearance="Danger" MinWidth="84" Command="{Binding CancelPowerActionCommand}"/>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+                            </DockPanel>
+                            <!-- Locked while another mode runs: a click explains why and offers to stop it. -->
+                            <Border Style="{StaticResource LockShieldStyle}"
+                                    Visibility="{Binding IsPowerColumnEnabled, Converter={StaticResource InverseBoolToVisibilityConverter}}"
+                                    MouseLeftButtonUp="LockedColumn_OnMouseLeftButtonUp">
+                                <Border x:Name="PowerLockHint" Style="{StaticResource LockHintStyle}">
+                                    <Border.RenderTransform>
+                                        <TranslateTransform/>
+                                    </Border.RenderTransform>
+                                    <StackPanel>
+                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                                            <ui:SymbolIcon Symbol="LockClosed24" FontSize="15" Foreground="{DynamicResource PrimaryBrush}"
+                                                           VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                            <TextBlock FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"
+                                                       VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding LockHintTitle}"/>
+                                        </StackPanel>
+                                        <TextBlock FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"
+                                                   Margin="23,0,0,12" Text="{Binding LockHintBody}"/>
+                                        <ui:Button HorizontalAlignment="Stretch" Appearance="Secondary"
+                                                   Icon="{ui:SymbolIcon Stop24}"
+                                                   Content="{Binding StopRunningButtonText}"
+                                                   Command="{Binding StopRunningCommand}"/>
+                                    </StackPanel>
+                                </Border>
+                            </Border>
+                            </Grid>
+                        </Border>
+                    </Grid>
+
+                </Grid>
+            </Border>
+        </ScrollViewer>
+
+        <!-- ═══════ SNACKBAR (non-blocking warnings) ═══════ -->
+        <ui:SnackbarPresenter x:Name="RootSnackbar" Grid.Row="1"
+                              VerticalAlignment="Bottom" HorizontalAlignment="Center"
+                              MaxWidth="560" Margin="24,0,24,20"/>
+
+        <!-- ═══════ SETTINGS FLYOUT ═══════ -->
+        <Grid Grid.RowSpan="2" Visibility="{Binding IsSettingsOpen, Converter={StaticResource BoolToVisibilityConverter}}">
+            <!-- Scrim: click to close. Hit-testable in chrome so a click on the
+                 part of the scrim that overlaps the title bar still closes it. -->
+            <Border Background="{DynamicResource ScrimBrush}" MouseLeftButtonDown="SettingsScrim_OnMouseDown"
+                    WindowChrome.IsHitTestVisibleInChrome="True"/>
+
+            <!-- Panel starts below the title bar so its close button lands in the
+                 client area — inside the caption strip the TitleBar claims the
+                 clicks and the dismiss button never fires. The scrim above still
+                 covers the whole window (RowSpan=2 on the parent grid). -->
+            <Border Style="{StaticResource SettingsPanelStyle}"
+                    HorizontalAlignment="Right" Width="440" Margin="0,32,0,0"
+                    Background="{DynamicResource CardBrush}"
+                    BorderBrush="{DynamicResource CardBorderStrongBrush}" BorderThickness="1,0,0,0">
+                <DockPanel>
+                    <!-- Flyout header -->
+                    <Grid DockPanel.Dock="Top" Margin="24,18,16,4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Text="Settings"/>
+                            <TextBlock FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,2,0,0">
+                                <Run Text="Smart Awake"/> <Run Text="{Binding AppVersionText, Mode=OneWay}"/>
+                            </TextBlock>
+                        </StackPanel>
+                        <ui:Button Grid.Column="1" Appearance="Transparent" VerticalAlignment="Top"
+                                   Icon="{ui:SymbolIcon Dismiss24}" ToolTip="Close settings"
+                                   AutomationProperties.Name="Close settings"
+                                   WindowChrome.IsHitTestVisibleInChrome="True"
+                                   Click="SettingsCloseButton_OnClick"/>
+                    </Grid>
+
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel Margin="24,0,24,28">
+
+                            <!-- ── General ── -->
+                            <TextBlock Style="{StaticResource SettingsGroupHeaderStyle}" Margin="2,12,0,8" Text="Appearance"/>
+                            <Border Style="{StaticResource SettingsCardStyle}">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource SettingsTitleStyle}" Text="Make it yours"/>
+                                    <TextBlock Style="{StaticResource SettingsDescriptionStyle}" Text="Follow Windows or choose a light or dark appearance."/>
+                                    <Grid Margin="0,14,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="12"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Theme"/>
+                                            <ComboBox ItemsSource="{Binding AvailableThemes}" SelectedItem="{Binding SelectedTheme, Mode=TwoWay}"
+                                                      AutomationProperties.Name="Application theme"/>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2">
+                                            <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Accent color"/>
+                                            <ComboBox ItemsSource="{Binding AvailableAccents}" SelectedItem="{Binding SelectedAccent, Mode=TwoWay}"
+                                                      AutomationProperties.Name="Accent color"/>
+                                        </StackPanel>
+                                    </Grid>
+                                    <Border Height="4" Margin="0,14,0,0" CornerRadius="2" Background="{DynamicResource PrimaryBrush}"/>
+                                    <TextBlock Style="{StaticResource SettingsDescriptionStyle}" Margin="0,10,0,0"
+                                               Visibility="{Binding IsHighContrast, Converter={StaticResource BoolToVisibilityConverter}}"
+                                               Text="High contrast is on in Windows, so its colors are used. Your choices apply when it's turned off."/>
+                                </StackPanel>
+                            </Border>
+                            <TextBlock Style="{StaticResource SettingsGroupHeaderStyle}" Margin="2,12,0,8" Text="General"/>
+
+                            <Border Style="{StaticResource SettingsCardStyle}">
+                                <StackPanel>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <ui:SymbolIcon Symbol="Desktop24" Style="{StaticResource SettingsIconStyle}" VerticalAlignment="Top" Margin="0,1,14,0"/>
+                                        <StackPanel Grid.Column="1">
+                                            <TextBlock Style="{StaticResource SettingsTitleStyle}" Text="Screen while awake"/>
+                                            <TextBlock Style="{StaticResource SettingsDescriptionStyle}" Text="{Binding DisplayBehaviorModeDescription}"/>
+                                        </StackPanel>
+                                    </Grid>
+                                    <ComboBox Margin="34,12,0,0"
+                                              AutomationProperties.Name="Screen while awake"
+                                              ItemsSource="{Binding AvailableDisplayBehaviorModes}"
+                                              SelectedItem="{Binding SelectedDisplayBehaviorMode, Mode=TwoWay}">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding Converter={StaticResource EnumDisplayConverter}}"/>
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource SettingsCardStyle}">
+                                <StackPanel>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <ui:SymbolIcon Symbol="Rocket24" Style="{StaticResource SettingsIconStyle}"/>
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                            <TextBlock Style="{StaticResource SettingsTitleStyle}" Text="Start with Windows"/>
+                                            <TextBlock Style="{StaticResource SettingsDescriptionStyle}" Text="Opens automatically when you sign in."/>
+                                        </StackPanel>
+                                        <ui:ToggleSwitch Grid.Column="2" VerticalAlignment="Center" Margin="12,0,0,0"
+                                                         AutomationProperties.Name="Start with Windows"
+                                                         IsChecked="{Binding StartWithWindows, Mode=TwoWay}"/>
+                                    </Grid>
+                                    <Grid Margin="34,12,0,0"
+                                          Visibility="{Binding StartWithWindows, Converter={StaticResource BoolToVisibilityConverter}}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}"
+                                                   VerticalAlignment="Center" Margin="0,0,12,0" Text="Show it as"/>
+                                        <Border Grid.Column="1" Background="{DynamicResource SubtleFillBrush}" CornerRadius="6" Padding="2">
+                                            <UniformGrid Columns="3">
+                                                <RadioButton GroupName="WindowVisibility" Style="{StaticResource SegmentedOptionStyle}"
+                                                             Content="Window" IsChecked="{Binding IsStartupModeWindow, Mode=TwoWay}"/>
+                                                <RadioButton GroupName="WindowVisibility" Style="{StaticResource SegmentedOptionStyle}"
+                                                             Content="Full screen" IsChecked="{Binding IsStartupModeMaximized, Mode=TwoWay}"/>
+                                                <RadioButton GroupName="WindowVisibility" Style="{StaticResource SegmentedOptionStyle}"
+                                                             Content="In tray" IsChecked="{Binding IsStartupModeMinimized, Mode=TwoWay}"/>
+                                            </UniformGrid>
+                                        </Border>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource SettingsCardStyle}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <ui:SymbolIcon Symbol="LeafTwo24" Style="{StaticResource SettingsIconStyle}"/>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                        <TextBlock Style="{StaticResource SettingsTitleStyle}" Text="Low memory mode"/>
+                                        <TextBlock Style="{StaticResource SettingsDescriptionStyle}" Text="Draws the window without the graphics card. Uses less memory; animations may be less smooth. Takes effect the next time Smart Awake starts."/>
+                                    </StackPanel>
+                                    <ui:ToggleSwitch Grid.Column="2" VerticalAlignment="Center" Margin="12,0,0,0"
+                                                     AutomationProperties.Name="Low memory mode"
+                                                     IsChecked="{Binding LowMemoryMode, Mode=TwoWay}"/>
+                                </Grid>
+                            </Border>
+
+                            <!-- ── Mouse mover ── -->
+                            <TextBlock Style="{StaticResource SettingsGroupHeaderStyle}" Text="Mouse mover"/>
+
+                            <Border Style="{StaticResource SettingsCardStyle}">
+                                <StackPanel>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <ui:SymbolIcon Symbol="CursorClick24" Style="{StaticResource SettingsIconStyle}"/>
+                                        <StackPanel Grid.Column="1">
+                                            <TextBlock Style="{StaticResource SettingsTitleStyle}" Text="Move interval"/>
+                                            <TextBlock Style="{StaticResource SettingsDescriptionStyle}"
+                                                       Text="Waits a random time between these values before each nudge."/>
+                                        </StackPanel>
+                                    </Grid>
+                                    <Grid Margin="34,12,0,0" IsEnabled="{Binding MouseSimRunning, Converter={StaticResource InverseBoolConverter}}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="12"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Shortest (sec)"/>
+                                            <ui:TextBox ClearButtonEnabled="False" AutomationProperties.Name="Shortest interval in seconds"
+                                                        Text="{Binding MouseSimMinInput, UpdateSourceTrigger=PropertyChanged}"/>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2">
+                                            <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Longest (sec)"/>
+                                            <ui:TextBox ClearButtonEnabled="False" AutomationProperties.Name="Longest interval in seconds"
+                                                        Text="{Binding MouseSimMaxInput, UpdateSourceTrigger=PropertyChanged}"/>
+                                        </StackPanel>
+                                    </Grid>
+                                    <TextBlock Margin="34,8,0,0" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap"
+                                               Visibility="{Binding MouseSimRunning, Converter={StaticResource BoolToVisibilityConverter}}"
+                                               Text="Stop the mouse mover to change its interval."/>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource SettingsCardStyle}">
+                                <StackPanel>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <ui:SymbolIcon Symbol="Keyboard24" Style="{StaticResource SettingsIconStyle}"/>
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                            <TextBlock Style="{StaticResource SettingsTitleStyle}" Text="Toggle shortcut"/>
+                                            <TextBlock Style="{StaticResource SettingsDescriptionStyle}" Text="Starts or stops it from anywhere in Windows."/>
+                                        </StackPanel>
+                                        <Border Grid.Column="2" Background="{DynamicResource HoverBrush}" BorderBrush="{DynamicResource CardBorderStrongBrush}"
+                                                BorderThickness="1" CornerRadius="6" Padding="10,5" Margin="12,0,0,0" VerticalAlignment="Center">
+                                            <TextBlock FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"
+                                                       Text="{Binding StopMouseHotkeyText}"/>
+                                        </Border>
+                                    </Grid>
+                                    <ui:Button Margin="34,12,0,0" Appearance="Secondary" HorizontalAlignment="Left"
+                                               Icon="{ui:SymbolIcon Edit24}"
+                                               Content="{Binding ChangeHotkeyButtonText}"
+                                               Click="ChangeHotkeyButton_OnClick"/>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- ── Wake-up alarm ── -->
+                            <TextBlock Style="{StaticResource SettingsGroupHeaderStyle}" Text="Wake-up alarm"/>
+
+                            <Border Style="{StaticResource SettingsCardStyle}">
+                                <StackPanel>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <ui:SymbolIcon Symbol="Clock24" Style="{StaticResource SettingsIconStyle}"/>
+                                        <StackPanel Grid.Column="1">
+                                            <TextBlock Style="{StaticResource SettingsTitleStyle}" Text="Wake the PC from sleep"/>
+                                            <TextBlock Style="{StaticResource SettingsDescriptionStyle}" Text="At an exact date and time."/>
+                                        </StackPanel>
+                                    </Grid>
+                                    <Grid Margin="34,12,0,0" IsEnabled="{Binding WakeSchedulerAvailable}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="10"/>
+                                            <ColumnDefinition Width="96"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Date"/>
+                                            <DatePicker AutomationProperties.Name="Wake date"
+                                                        SelectedDate="{Binding WakeScheduleDate, Mode=TwoWay}"
+                                                        DisplayDateStart="{x:Static sys:DateTime.Today}"/>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2">
+                                            <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Time"/>
+                                            <ui:TextBox PlaceholderText="HH:mm" ClearButtonEnabled="False" AutomationProperties.Name="Wake time"
+                                                        Text="{Binding WakeScheduleTime, UpdateSourceTrigger=PropertyChanged}"/>
+                                        </StackPanel>
+                                    </Grid>
+                                    <Grid Margin="34,12,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"
+                                                   VerticalAlignment="Center" Margin="0,0,12,0" Text="{Binding WakeScheduleText}"/>
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                            <ui:Button Content="Cancel" Appearance="Secondary" Margin="0,0,8,0"
+                                                       Visibility="{Binding IsWakeScheduled, Converter={StaticResource BoolToVisibilityConverter}}"
+                                                       Command="{Binding CancelWakeCommand}"/>
+                                            <ui:Button Content="Set alarm" Appearance="Primary"
+                                                       IsEnabled="{Binding WakeSchedulerAvailable}" Command="{Binding ScheduleWakeCommand}"/>
+                                        </StackPanel>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- ── Advanced ── -->
+                            <TextBlock Style="{StaticResource SettingsGroupHeaderStyle}" Text="Advanced"/>
+
+                            <Border Style="{StaticResource SettingsCardStyle}">
+                                <StackPanel>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <ui:SymbolIcon Symbol="WrenchScrewdriver24" Style="{StaticResource SettingsIconStyle}"/>
+                                        <StackPanel Grid.Column="1">
+                                            <TextBlock Style="{StaticResource SettingsTitleStyle}" Text="Download detection tuning"/>
+                                            <TextBlock Style="{StaticResource SettingsDescriptionStyle}" Text="How often traffic is sampled, and the delay before releasing."/>
+                                        </StackPanel>
+                                    </Grid>
+                                    <Grid Margin="34,12,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="12"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Poll interval (sec)"/>
+                                            <ui:TextBox ClearButtonEnabled="False"
+                                                        Text="{Binding PollIntervalInput, UpdateSourceTrigger=PropertyChanged}"/>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2">
+                                            <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Cooldown (sec)"/>
+                                            <ui:TextBox ClearButtonEnabled="False"
+                                                        Text="{Binding CooldownInput, UpdateSourceTrigger=PropertyChanged}"/>
+                                        </StackPanel>
+                                    </Grid>
+                                    <ui:Button Content="Apply" Appearance="Secondary" Margin="34,12,0,0"
+                                               HorizontalAlignment="Left" Command="{Binding ApplyAdvancedSettingsCommand}"/>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- ── About ── -->
+                            <TextBlock Style="{StaticResource SettingsGroupHeaderStyle}" Text="About"/>
+
+                            <Border Style="{StaticResource SettingsCardStyle}">
+                                <StackPanel>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <ui:SymbolIcon Symbol="ArrowSync24" Style="{StaticResource SettingsIconStyle}"/>
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                            <TextBlock Style="{StaticResource SettingsTitleStyle}">
+                                                <Run Text="Smart Awake"/> <Run Text="{Binding AppVersionText, Mode=OneWay}"/>
+                                            </TextBlock>
+                                            <TextBlock Style="{StaticResource SettingsDescriptionStyle}" Text="{Binding UpdateStatusText}"/>
+                                        </StackPanel>
+                                        <ui:Button Grid.Column="2" Appearance="Primary" Margin="12,0,0,0" VerticalAlignment="Center"
+                                                   Content="Check for updates"
+                                                   IsEnabled="{Binding CanCheckForUpdates}"
+                                                   Command="{Binding CheckForUpdatesCommand}"/>
+                                    </Grid>
+                                    <ProgressBar Margin="34,12,0,0" IsIndeterminate="True" Height="3"
+                                                 Visibility="{Binding IsCheckingForUpdates, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                                    <TextBlock Margin="34,12,0,0" FontSize="12" Foreground="{DynamicResource TextMutedBrush}">
+                                        <Run Text="Made by"/> <Hyperlink Style="{StaticResource SubtleLinkStyle}" Click="AboutWebsite_OnClick">HoloStack</Hyperlink><Run Text="  ·  "/><Hyperlink Style="{StaticResource SubtleLinkStyle}" Click="AboutWebsite_OnClick">holostack.in</Hyperlink>
+                                    </TextBlock>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- ── Reset ── -->
+                            <Border Style="{StaticResource SettingsCardStyle}" Margin="0,22,0,0" BorderBrush="{DynamicResource DangerSoftBrush}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <ui:SymbolIcon Symbol="ArrowReset24" Style="{StaticResource SettingsIconStyle}"/>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                        <TextBlock Style="{StaticResource SettingsTitleStyle}" Text="Reset to defaults"/>
+                                        <TextBlock Style="{StaticResource SettingsDescriptionStyle}" Text="Stops everything and restores every setting."/>
+                                    </StackPanel>
+                                    <ui:Button Grid.Column="2" Content="Reset" Appearance="Danger" Margin="12,0,0,0"
+                                               VerticalAlignment="Center" Command="{Binding ResetToDefaultsCommand}"/>
+                                </Grid>
+                            </Border>
+
+                        </StackPanel>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</ui:FluentWindow>
