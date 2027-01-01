@@ -234,6 +234,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             Console.WriteLine($"[WakeScheduler] Disabled: {ex.Message}");
         }
 
+        StartScreensaverCommand = new RelayCommand(_ => ScreensaverStartRequested?.Invoke(this, EventArgs.Empty));
+
         LoadAndApplySettings();
         // A restored "specific task" condition needs its picker populated; the
         // SelectedCondition setter that normally does this is bypassed on load.
@@ -1354,6 +1356,108 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
+    // ══════════ Screensaver ══════════
+
+    private bool _screensaverEnabled;
+    private int _screensaverMinutes = 5;
+    private bool _screensaverKeepsPcOn = true;
+    private List<ScreensaverMonitorSettings> _screensaverMonitorSettings = [];
+
+    /// <summary>Raised on the UI thread when an option changed; the view owns the screensaver itself.</summary>
+    public event EventHandler? ScreensaverOptionsChanged;
+    public event EventHandler? ScreensaverStartRequested;
+
+    /// <summary>Raised when a session ended by letting the PC sleep, so nothing else should keep it on.</summary>
+    public event EventHandler? SleepAllowed;
+
+    public ICommand StartScreensaverCommand { get; }
+
+    public IReadOnlyList<int> AvailableScreensaverMinutes { get; } = [1, 2, 3, 5, 10, 15, 30, 60];
+    public IReadOnlyList<ScreensaverStyle> AvailableScreensaverStyles { get; } = Enum.GetValues<ScreensaverStyle>();
+    public System.Collections.ObjectModel.ObservableCollection<ScreensaverMonitorItem> ScreensaverMonitors { get; } = [];
+
+    public ScreensaverOptions ScreensaverOptions =>
+        new(_screensaverEnabled, TimeSpan.FromMinutes(_screensaverMinutes), _screensaverKeepsPcOn, _screensaverMonitorSettings);
+
+    public bool IsHoldingDisplay => _awakeController.IsHoldingDisplay;
+
+    /// <summary>A session turned the screen off for real; a screensaver would only light it up again.</summary>
+    public bool IsScreenPoweredOff => IsAwake && SelectedDisplayBehaviorMode == DisplayBehaviorMode.TurnScreenOffNoLock &&
+                                      ScreenOffCapability.CanPowerOffWithoutLock;
+
+    public bool ScreensaverEnabled
+    {
+        get => _screensaverEnabled;
+        set { if (SetProperty(ref _screensaverEnabled, value)) OnScreensaverOptionsChanged(); }
+    }
+
+    public int ScreensaverMinutes
+    {
+        get => _screensaverMinutes;
+        set { if (SetProperty(ref _screensaverMinutes, value)) OnScreensaverOptionsChanged(); }
+    }
+
+    public bool ScreensaverKeepsPcOn
+    {
+        get => _screensaverKeepsPcOn;
+        set { if (SetProperty(ref _screensaverKeepsPcOn, value)) OnScreensaverOptionsChanged(); }
+    }
+
+    /// <summary>Warns when Windows' own display timeout would win, which makes the screensaver look broken.</summary>
+    public string ScreensaverHint
+    {
+        get
+        {
+            var delay = TimeSpan.FromMinutes(_screensaverMinutes);
+            foreach (var pluggedIn in new[] { true, false })
+            {
+                if (!pluggedIn && !HasBattery) continue;
+                var timeout = ScreensaverSystem.WindowsDisplayTimeout(pluggedIn);
+                if (!ScreensaverPolicy.IsPreempted(delay, timeout, pluggedIn && _screensaverKeepsPcOn)) continue;
+                var minutes = timeout.TotalMinutes.ToString("0.#", CultureInfo.CurrentCulture);
+                return $"{(pluggedIn ? "Windows" : "On battery, Windows")} turns the display off after {minutes} min, before the screensaver starts. Choose a shorter time to see it.";
+            }
+            return string.Empty;
+        }
+    }
+
+    public bool HasScreensaverHint => _screensaverEnabled && ScreensaverHint.Length > 0;
+
+    private static bool HasBattery =>
+        (System.Windows.Forms.SystemInformation.PowerStatus.BatteryChargeStatus & System.Windows.Forms.BatteryChargeStatus.NoSystemBattery) == 0;
+
+    private void OnScreensaverOptionsChanged()
+    {
+        OnPropertyChanged(nameof(ScreensaverHint));
+        OnPropertyChanged(nameof(HasScreensaverHint));
+        PersistSettings();
+        ScreensaverOptionsChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void RefreshScreensaverMonitors()
+    {
+        ScreensaverMonitors.Clear();
+        foreach (var monitor in ScreensaverSystem.GetMonitors())
+        {
+            var saved = _screensaverMonitorSettings.FirstOrDefault(m => m.DevicePath == monitor.DevicePath);
+            ScreensaverMonitors.Add(new ScreensaverMonitorItem(monitor.DevicePath, monitor.Name,
+                saved?.IsOled ?? false, saved?.Style ?? ScreensaverStyleExtensions.Suggested(false), OnScreensaverMonitorChanged));
+        }
+        OnPropertyChanged(nameof(ScreensaverHint));
+        OnPropertyChanged(nameof(HasScreensaverHint));
+    }
+
+    private void OnScreensaverMonitorChanged(ScreensaverMonitorItem item)
+    {
+        // Entries of monitors that aren't attached right now stay.
+        _screensaverMonitorSettings =
+        [
+            .. _screensaverMonitorSettings.Where(m => m.DevicePath != item.DevicePath),
+            new ScreensaverMonitorSettings { DevicePath = item.DevicePath, IsOled = item.IsOled, Style = item.Style }
+        ];
+        OnScreensaverOptionsChanged();
+    }
+
     // ══════════ Settings flyout ══════════
 
     public bool IsSettingsOpen
@@ -1362,6 +1466,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         set
         {
             if (!SetProperty(ref _isSettingsOpen, value) || !value) return;
+            RefreshScreensaverMonitors();
             // Task Manager or the installer may have changed it while the app was running.
             _suppressStartupUpdate = true;
             try { StartWithWindows = _startupManager.IsEnabled(); }
@@ -1821,6 +1926,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         if (scheduledAction is null)
         {
             SetLastActionMessage($"{reason} — the PC may sleep naturally now");
+            SleepAllowed?.Invoke(this, EventArgs.Empty);
             PersistSettings();
             return;
         }
@@ -2305,6 +2411,11 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             UseHoldUntil = false;
             HoldUntilTimeInput = "18:00";
             LowMemoryMode = false;
+            ScreensaverEnabled = false;
+            ScreensaverMinutes = 5;
+            ScreensaverKeepsPcOn = true;
+            _screensaverMonitorSettings = [];
+            RefreshScreensaverMonitors();
             SetPowerTimerFollowsClock(true);
 
             IsStayAwakeModeSelected = true;
@@ -2410,6 +2521,12 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             _useHoldUntil = settings.HoldUntilEnabled;
             _holdUntilTimeInput = string.IsNullOrWhiteSpace(settings.HoldUntilTime) ? "18:00" : settings.HoldUntilTime;
             _lowMemoryMode = settings.LowMemoryMode;
+            _screensaverEnabled = settings.ScreensaverEnabled;
+            // The picker can only show one of its own values.
+            _screensaverMinutes = AvailableScreensaverMinutes.MinBy(m => Math.Abs((long)m - settings.ScreensaverMinutes));
+            _screensaverKeepsPcOn = settings.ScreensaverKeepsPcOn;
+            _screensaverMonitorSettings = (settings.ScreensaverMonitors ?? [])
+                .Where(m => !string.IsNullOrEmpty(m?.DevicePath) && Enum.IsDefined(m.Style)).ToList();
             _powerActionScheduler.FollowSystemClock = settings.PowerTimerFollowsClock;
             _mouseSimMinInput = settings.MouseSimMinSeconds.ToString();
             _mouseSimMaxInput = settings.MouseSimMaxSeconds.ToString();
@@ -2481,6 +2598,10 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             HoldUntilEnabled = _useHoldUntil,
             HoldUntilTime = _holdUntilTimeInput,
             LowMemoryMode = _lowMemoryMode,
+            ScreensaverEnabled = _screensaverEnabled,
+            ScreensaverMinutes = _screensaverMinutes,
+            ScreensaverKeepsPcOn = _screensaverKeepsPcOn,
+            ScreensaverMonitors = _screensaverMonitorSettings,
             PowerTimerFollowsClock = _powerActionScheduler.FollowSystemClock,
             MouseSimMinSeconds = int.TryParse(_mouseSimMinInput, out var simMin) ? simMin : 5,
             MouseSimMaxSeconds = int.TryParse(_mouseSimMaxInput, out var simMax) ? simMax : 15,
@@ -2554,6 +2675,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         {
             ReleaseIndefiniteHold();
             SetLastActionMessage($"Hold ended at {holdUntil:HH:mm} — the PC may sleep naturally now");
+            SleepAllowed?.Invoke(this, EventArgs.Empty);
             PersistSettings();
             return;
         }

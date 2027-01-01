@@ -39,7 +39,7 @@ function Wait-Suite($Suite) {
 
 $engine = if ($Extended) { "--extended" } else { "" }
 $suites = @(Start-Suite engine SmartAwake.Tests $engine)
-foreach ($name in "settings", "scheduler", "update", "startup", "network") { $suites += Start-Suite $name SmartAwake.Tests "--$name" }
+foreach ($name in "settings", "screensaver", "scheduler", "update", "startup", "network") { $suites += Start-Suite $name SmartAwake.Tests "--$name" }
 if (-not $SkipTasks) { $suites += Start-Suite tasks SmartAwake.Tests "--tasks" }
 $suites += Start-Suite theme SmartAwake.ThemeTests ""
 foreach ($suite in $suites) { Wait-Suite $suite }

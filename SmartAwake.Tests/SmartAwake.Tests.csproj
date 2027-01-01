@@ -21,6 +21,9 @@
     <Compile Include="../SmartAwake/DisplayBehaviorMode.cs" Link="DisplayBehaviorMode.cs" />
     <Compile Include="../SmartAwake/AppSettingsStore.cs" Link="AppSettingsStore.cs" />
     <Compile Include="../SmartAwake/SmartAwakeSettings.cs" Link="SmartAwakeSettings.cs" />
+    <Compile Include="../SmartAwake/ScreensaverModels.cs" Link="ScreensaverModels.cs" />
+    <Compile Include="../SmartAwake/ScreensaverPolicy.cs" Link="ScreensaverPolicy.cs" />
+    <Compile Include="../SmartAwake/ScreensaverSystem.cs" Link="ScreensaverSystem.cs" />
     <Compile Include="../SmartAwake/AppearanceSettings.cs" Link="AppearanceSettings.cs" />
     <Compile Include="../SmartAwake/SessionModels.cs" Link="SessionModels.cs" />
     <Compile Include="../SmartAwake/ScheduledPowerAction.cs" Link="ScheduledPowerAction.cs" />

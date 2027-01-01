@@ -25,6 +25,13 @@ public sealed class SmartAwakeSettings
     public bool HoldUntilEnabled { get; set; }
     public string HoldUntilTime { get; set; } = "18:00";
     public bool LowMemoryMode { get; set; }
+
+    // Screensaver. Off until chosen: it leaves the PC unlocked and, plugged in, awake.
+    public bool ScreensaverEnabled { get; set; }
+    public int ScreensaverMinutes { get; set; } = 5;
+    public bool ScreensaverKeepsPcOn { get; set; } = true;
+    public List<ScreensaverMonitorSettings> ScreensaverMonitors { get; set; } = [];
+
     public int MouseSimMinSeconds { get; set; } = 5;
     public int MouseSimMaxSeconds { get; set; } = 15;
 

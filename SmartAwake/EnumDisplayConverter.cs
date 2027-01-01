@@ -17,6 +17,7 @@ public sealed class EnumDisplayConverter : IValueConverter
             SessionEndAction endAction => endAction.ToDisplayText(),
             ScheduledPowerAction powerAction => powerAction.ToDisplayText(),
             DisplayBehaviorMode displayMode => displayMode.ToDisplayText(),
+            ScreensaverStyle style => style.ToDisplayText(),
             null => string.Empty,
             _ => value.ToString() ?? string.Empty
         };

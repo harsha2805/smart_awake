@@ -3,6 +3,23 @@
 All notable changes to Smart Awake are documented here.
 Format loosely follows [Keep a Changelog](https://keepachangelog.com/); versions use SemVer.
 
+## [Unreleased]
+
+### Added
+- **A screensaver that doesn't lock the PC.** Turn it on in Settings, and it starts after
+  1 to 60 minutes without input. Any key, click or mouse movement closes it; the mouse
+  mover doesn't. It can also be started from the main window, Settings or the tray.
+  - **Each monitor has its own style:** a black screen, a drifting clock, or floating
+    shapes that wander and blink. Tick *OLED* for a screen that is one, and it goes black,
+    which turns its pixels off; the clock and shapes are dimmed there.
+  - Plugged in, it can keep the PC on while it shows, so Windows doesn't sleep or turn the
+    display off. It lets go when a session ends with *Just allow sleep*.
+  - It doesn't start over a fullscreen app or game, a presentation, or a playing video.
+    While Smart Awake itself keeps the screen on, a video that isn't fullscreen can't be
+    detected.
+  - It's off until you turn it on. The PC stays unlocked while it shows, so anyone nearby
+    can use it, and a lock set by your organization still applies.
+
 ## [3.1.1] — 2026-12-27
 
 ### Fixed

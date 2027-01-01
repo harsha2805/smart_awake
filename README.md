@@ -33,6 +33,8 @@
   allows sleep, sleeps, hibernates or shuts down, as you choose.
 - **Keep awake.** Until you turn it off, or until a clock time such as 18:30.
 - **Power timer.** Sleep, hibernate or shut down after a countdown, shown in the tray icon.
+- **Screensaver.** Starts after a time you choose, without locking the PC: a black screen
+  (pixels off on OLED), a drifting clock, or floating shapes, set for each monitor.
 - **Mouse mover.** Runs alongside any mode, with a global shortcut (Ctrl+Alt+M).
 - **Screen control.** Keep the screen on, leave it to Windows, or turn it off without locking the PC.
 - **Fits in.** Light, dark and high-contrast themes, a wake-up alarm, Start with Windows and a low memory mode.

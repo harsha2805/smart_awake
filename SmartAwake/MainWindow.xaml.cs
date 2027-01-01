@@ -46,6 +46,7 @@ public partial class MainWindow : FluentWindow
     private Drawing.Icon? _countdownIcon;
     private string? _countdownIconKey;
     private readonly ScreenBlackout _screenBlackout = new();
+    private readonly ScreensaverService _screensaver;
 
     private bool _isExiting;
     private bool _isDisposed;
@@ -83,6 +84,14 @@ public partial class MainWindow : FluentWindow
         _viewModel.ScreenBlackoutRequested += OnScreenBlackoutRequested;
         _viewModel.HotkeyChanged += (_, _) => RegisterConfiguredHotkey();
         _screenBlackout.Dismissed += (_, _) => _viewModel.SetScreenBlackoutActive(false);
+        _screensaver = new ScreensaverService(
+            () => _viewModel.ScreensaverOptions,
+            () => _viewModel.IsHoldingDisplay,
+            () => _isExiting || _screenBlackout.IsActive || _viewModel.IsScreenPoweredOff);
+        _viewModel.ScreensaverOptionsChanged += (_, _) => _screensaver.Refresh();
+        _viewModel.ScreensaverStartRequested += (_, _) => _screensaver.StartNow();
+        _viewModel.SleepAllowed += (_, _) => _screensaver.AllowSleep();
+        _screensaver.Refresh();
 
         DataContext = _viewModel;
 
@@ -98,6 +107,7 @@ public partial class MainWindow : FluentWindow
             Checked = _viewModel.MouseSimRunning
         };
         _trayMenu.Items.Add(_trayMouseMoverItem);
+        _trayMenu.Items.Add(new Forms.ToolStripMenuItem("Start screensaver", null, (_, _) => _screensaver.StartNow()));
         _trayMenu.Items.Add(new Forms.ToolStripMenuItem("Stop everything", null, (_, _) => StopEverythingFromTray()));
         _trayMenu.Items.Add(new Forms.ToolStripSeparator());
         _trayMenu.Items.Add(new Forms.ToolStripMenuItem("Exit", null, (_, _) => _ = ExitApplicationAsync()));
@@ -314,6 +324,7 @@ public partial class MainWindow : FluentWindow
             return;
         }
 
+        _screensaver.Stop();
         _viewModel.SetScreenBlackoutActive(true);
         _screenBlackout.Show();
     }
@@ -1029,6 +1040,7 @@ public partial class MainWindow : FluentWindow
         }
 
         _isExiting = true;
+        _screensaver.Stop();
 
         try
         {
@@ -1075,6 +1087,7 @@ public partial class MainWindow : FluentWindow
 
         UnregisterHotKey(new WindowInteropHelper(this).Handle, HOTKEY_STOP_MOUSE_SIM);
 
+        _screensaver.Dispose();
         _screenBlackout.Dispose();
         _viewModel.ScreenBlackoutRequested -= OnScreenBlackoutRequested;
         _viewModel.PropertyChanged -= OnViewModelPropertyChanged;

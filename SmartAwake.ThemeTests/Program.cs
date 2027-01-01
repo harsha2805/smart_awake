@@ -146,6 +146,18 @@ public sealed class PreviewData(bool settings)
 {
     public bool IsSettingsOpen => settings;
     public bool IsHighContrast => false;
+    public bool ScreensaverEnabled => true;
+    public bool ScreensaverKeepsPcOn => true;
+    public int ScreensaverMinutes => 5;
+    public int[] AvailableScreensaverMinutes => [5];
+    public bool HasScreensaverHint => true;
+    public string ScreensaverHint => "On battery, Windows turns the display off after 5 min, before the screensaver starts. Choose a shorter time to see it.";
+    public Array AvailableScreensaverStyles => Enum.GetValues<ScreensaverStyle>();
+    public ScreensaverMonitorItem[] ScreensaverMonitors =>
+    [
+        new("a", "Built-in display", true, ScreensaverStyle.Black, _ => { }),
+        new("b", "DELL U2720Q", false, ScreensaverStyle.Shapes, _ => { })
+    ];
     public bool IsStayAwakeModeSelected => true;
     public bool IsIndefiniteModeSelected => false;
     public bool IsPowerTimerModeSelected => false;

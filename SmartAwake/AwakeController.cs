@@ -83,6 +83,12 @@ public sealed class AwakeController : IDisposable
             ExecutionState.ES_SYSTEM_REQUIRED | ExecutionState.ES_DISPLAY_REQUIRED);
     }
 
+    /// <summary>Whether this controller is currently asking Windows to keep the display on.</summary>
+    public bool IsHoldingDisplay
+    {
+        get { lock (_sync) return _awakeEnabled && (_appliedFlags & ExecutionState.ES_DISPLAY_REQUIRED) != 0; }
+    }
+
     public void EnableAwake(DisplayBehaviorMode mode)
     {
         ScreenOffAction action;

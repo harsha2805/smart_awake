@@ -421,6 +421,9 @@
                                            VerticalAlignment="Center"
                                            ToolTip="Mouse mover options" AutomationProperties.Name="Mouse mover options"
                                            Click="SettingsButton_OnClick"/>
+                                <ui:Button Appearance="Transparent" Icon="{ui:SymbolIcon WeatherMoon24}" Margin="2,0,0,0" Padding="7"
+                                           VerticalAlignment="Center" Command="{Binding StartScreensaverCommand}"
+                                           ToolTip="Start the screensaver now" AutomationProperties.Name="Start the screensaver now"/>
                             </StackPanel>
                         </Grid>
                     </Border>
@@ -1186,6 +1189,91 @@
                                                      AutomationProperties.Name="Low memory mode"
                                                      IsChecked="{Binding LowMemoryMode, Mode=TwoWay}"/>
                                 </Grid>
+                            </Border>
+
+                            <!-- ── Screensaver ── -->
+                            <TextBlock Style="{StaticResource SettingsGroupHeaderStyle}" Text="Screensaver"/>
+                            <Border Style="{StaticResource SettingsCardStyle}">
+                                <StackPanel>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <ui:SymbolIcon Symbol="WeatherMoon24" Style="{StaticResource SettingsIconStyle}"/>
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                            <TextBlock Style="{StaticResource SettingsTitleStyle}" Text="Start when I'm away"/>
+                                            <TextBlock Style="{StaticResource SettingsDescriptionStyle}"
+                                                       Text="Any key, click or mouse movement closes it. The PC isn't locked, so anyone nearby can use it."/>
+                                        </StackPanel>
+                                        <ui:ToggleSwitch Grid.Column="2" VerticalAlignment="Center" Margin="12,0,0,0"
+                                                         AutomationProperties.Name="Start the screensaver when I'm away"
+                                                         IsChecked="{Binding ScreensaverEnabled, Mode=TwoWay}"/>
+                                    </Grid>
+                                    <StackPanel Margin="34,12,0,0"
+                                                Visibility="{Binding ScreensaverEnabled, Converter={StaticResource BoolToVisibilityConverter}}">
+                                        <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Start after (minutes without input)"/>
+                                        <ComboBox ItemsSource="{Binding AvailableScreensaverMinutes}"
+                                                  SelectedItem="{Binding ScreensaverMinutes, Mode=TwoWay}"
+                                                  AutomationProperties.Name="Minutes before the screensaver starts"/>
+                                        <CheckBox Margin="0,10,0,0" IsChecked="{Binding ScreensaverKeepsPcOn, Mode=TwoWay}"
+                                                  AutomationProperties.Name="Keep the PC on while the screensaver shows">
+                                            <TextBlock TextWrapping="Wrap" FontSize="12.5"
+                                                       Text="Keep the PC on while it shows (plugged in only). Windows won't sleep or turn the display off."/>
+                                        </CheckBox>
+                                        <TextBlock Margin="0,8,0,0" FontSize="11.5" Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap"
+                                                   Visibility="{Binding HasScreensaverHint, Converter={StaticResource BoolToVisibilityConverter}}"
+                                                   Text="{Binding ScreensaverHint}"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource SettingsCardStyle}">
+                                <StackPanel>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <ui:SymbolIcon Symbol="DesktopFlow24" Style="{StaticResource SettingsIconStyle}"/>
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                            <TextBlock Style="{StaticResource SettingsTitleStyle}" Text="What each screen shows"/>
+                                            <TextBlock Style="{StaticResource SettingsDescriptionStyle}" Text="Tick OLED if the screen is one."/>
+                                        </StackPanel>
+                                        <ui:Button Grid.Column="2" VerticalAlignment="Center" Margin="12,0,0,0" Content="Start now"
+                                                   Command="{Binding StartScreensaverCommand}" AutomationProperties.Name="Start the screensaver now"/>
+                                    </Grid>
+                                    <ItemsControl Margin="34,2,0,0" ItemsSource="{Binding ScreensaverMonitors}" Focusable="False">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <StackPanel Margin="0,10,0,0">
+                                                    <TextBlock Style="{StaticResource FieldLabelStyle}" Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="*"/>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <ComboBox ItemsSource="{Binding DataContext.AvailableScreensaverStyles, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                                  SelectedItem="{Binding Style, Mode=TwoWay}"
+                                                                  AutomationProperties.Name="{Binding Name}">
+                                                            <ComboBox.ItemTemplate>
+                                                                <DataTemplate>
+                                                                    <TextBlock Text="{Binding Converter={StaticResource EnumDisplayConverter}}"/>
+                                                                </DataTemplate>
+                                                            </ComboBox.ItemTemplate>
+                                                        </ComboBox>
+                                                        <CheckBox Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center" Content="OLED"
+                                                                  IsChecked="{Binding IsOled, Mode=TwoWay}"/>
+                                                    </Grid>
+                                                    <TextBlock Margin="0,6,0,0" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap"
+                                                               Text="{Binding Advice}"/>
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
                             </Border>
 
                             <!-- ── Mouse mover ── -->

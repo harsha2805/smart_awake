@@ -14,6 +14,12 @@ if (args.Contains("--startup"))
     return;
 }
 
+if (args.Contains("--screensaver"))
+{
+    ScreensaverTests.Run();
+    return;
+}
+
 if (args.Contains("--settings"))
 {
     SettingsStoreTests.Run();
